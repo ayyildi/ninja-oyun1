@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Ninja Dojo Arenası – Hibrit 3D</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#442b70;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-user-select:none;user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+
+  /* Şaplak Darbe Ekran Flaş Efekti */
+  #slapFlash{position:fixed;inset:0;pointer-events:none;z-index:20;opacity:0;background:radial-gradient(circle,rgba(255,220,120,0.12) 25%,rgba(255,60,40,0.68) 100%);transition:opacity .08s}
+
+  /* Üst HUD */
+  #hud{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 0;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:6px;z-index:10}
+  .bar{width:100%;max-width:520px;box-sizing:border-box;display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#302b62,#1b173c);border:2px solid #595096;border-radius:22px;padding:8px 14px;color:#fff;box-shadow:0 8px 20px rgba(10,5,28,.45)}
+  .ico{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff6495,#c41f53);border:3px solid #48e5b5;display:grid;place-items:center;font-size:18px;flex-shrink:0}
+  .bar small{display:block;font-size:11px;opacity:.75}.bar b{font-size:21px;line-height:1.1}
+  .mid{flex:1;min-width:0;text-align:center}
+  .timer{display:inline-block;background:#9c2c58;padding:2px 11px;border-radius:10px;font-weight:800;font-size:12px;margin-bottom:3px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+  .turn{display:block;color:#52f2c8;font-weight:800;font-size:11px;letter-spacing:.5px}
+  .who{text-align:right}.who b{font-size:19px}
+
+  .subrow{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 4px}
+  .pill{background:rgba(30,22,64,.88);border:2px solid #f0b840;border-radius:14px;padding:4px 12px;color:#ffd866;font-weight:800;font-size:12px;box-shadow:0 4px 10px rgba(0,0,0,.3)}
+  .chestbar{flex:1;max-width:210px;height:22px;border-radius:12px;background:#1b173c;border:2px solid #f0b840;position:relative;overflow:hidden;display:flex;align-items:center;padding:0 8px;gap:6px}
+  .chestbar i{position:absolute;left:48px;top:4px;bottom:4px;right:22px;border-radius:6px;background:linear-gradient(90deg,#2fd46d,#52f29c)}
+  .chestbar span{position:relative;z-index:1;color:#fff;font-weight:800;font-size:12px}
+
+  /* Durum Bildirimi */
+  #status{position:fixed;top:calc(env(safe-area-inset-top,0px) + 112px);left:50%;transform:translateX(-50%);background:rgba(20,14,44,.86);color:#d7fff4;border:1px solid rgba(82,242,200,.45);border-radius:12px;padding:5px 12px;font-size:11px;font-weight:700;pointer-events:none;z-index:12;transition:opacity .7s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+
+  /* Alt Kontroller */
+  #hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 66px);text-align:center;color:#fff;font-size:12px;font-weight:600;text-shadow:0 2px 6px #180b30;pointer-events:none;transition:opacity .8s;z-index:10}
+  #controls{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px;pointer-events:none;padding:0 8px;z-index:10}
+  .btn{pointer-events:auto;border-radius:15px;padding:9px 11px;font-size:12px;font-weight:800;cursor:pointer;transition:transform .1s,opacity .2s;display:flex;align-items:center;gap:5px;box-shadow:0 5px 14px rgba(0,0,0,.4)}
+  .btn:active{transform:scale(.93)}
+  .btn:disabled{opacity:.45;cursor:default}
+  #slapBtn{background:linear-gradient(180deg,#ff7d3b,#d93626);color:#fff;border:2px solid #ffe7a8}
+  #robotSlapBtn{background:linear-gradient(180deg,#7c4dff,#4a1fd6);color:#fff;border:2px solid #6efce0}
+  #rotBtn{background:rgba(34,26,70,.92);color:#ffe9b8;border:2px solid rgba(255,204,77,.55)}
+  #resetCamBtn{background:rgba(34,26,70,.92);color:#9bfae4;border:2px solid rgba(82,242,200,.45)}
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="slapFlash"></div>
+
+<div id="hud">
+  <div class="bar">
+    <div class="ico">◎</div>
+    <div><small>Jjjjj</small><b id="sc">1306</b></div>
+    <div class="mid"><span class="timer">0:06</span><span class="turn">SENİN SIRAN</span></div>
+    <div class="who"><small>Çaylak B...</small><b>842</b></div>
+  </div>
+  <div class="subrow">
+    <div class="pill">🔥 <span id="cbTxt">26x</span> KOMBO</div>
+    <div class="chestbar"><span>🧰 43</span><i id="cb"></i></div>
+  </div>
+</div>
+
+<div id="status">⏳ 3D Robot ve dojo sahnesi yükleniyor...</div>
+<div id="hint">⟵ Sürükle: 180° etrafa bak • Tahtaya dokun: Ateş et ⟶</div>
+
+<div id="controls">
+  <button id="resetCamBtn" class="btn">🎯 Ortala</button>
+  <button id="slapBtn" class="btn">👋 Şaplak At</button>
+  <button id="robotSlapBtn" class="btn">🤖 Robot Gelsin</button>
+  <button id="rotBtn" class="btn">🔄 Yön</button>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const TOP = 3.0;
+const PI = Math.PI;
+const cv = document.getElementById('c');
+const statusEl = document.getElementById('status');
+const slapFlash = document.getElementById('slapFlash');
+
+let statusTimer = null;
+function setStatus(msg, fadeMs = 0) {
+  clearTimeout(statusTimer);
+  statusEl.textContent = msg;
+  statusEl.style.opacity = '1';
+  if (fadeMs > 0) statusTimer = setTimeout(() => { statusEl.style.opacity = '0'; }, fadeMs);
+}
+
+/* ---------- RENDERER & SAHNE ---------- */
+const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+R.outputColorSpace = THREE.SRGBColorSpace;
+R.toneMapping = THREE.ACESFilmicToneMapping;
+R.toneMappingExposure = 1.02;
+R.shadowMap.enabled = true;
+R.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x9e74bd, 0.0065);
+
+const cam = new THREE.PerspectiveCamera(52, 1, 0.1, 650);
+cam.rotation.order = 'YXZ';
+
+const pmrem = new THREE.PMREMGenerator(R);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+/* ---------- YARDIMCILAR ---------- */
+let seed = 77;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const rr = (a, b) => a + rand() * (b - a);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const P = (deg, r) => [r * Math.sin(deg * PI / 180), -r * Math.cos(deg * PI / 180)];
+const lerpAngle = (a, b, t) => {
+  let d = ((b - a + PI) % (PI * 2)) - PI;
+  if (d < -PI) d += PI * 2;
+  return a + d * t;
+};
+
+const makeCanvas = (w, h, fn) => {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  return c;
+};
+const makeTex = (c, rep) => {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
+  return t;
+};
+const M = (c, r = 0.7, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: 0 }, o));
+const S = (c, r = 0.88) => M(c, r, { flatShading: true });
+const mesh = (g, m, x = 0, y = 0, z = 0, p = scene, sh = true) => {
+  const o = new THREE.Mesh(g, m);
+  o.position.set(x, y, z);
+  if (sh) { o.castShadow = true; o.receiveShadow = true; }
+  p.add(o);
+  return o;
+};
+
+function rbox(w, h, d, r = 0.08, seg = 3) {
+  const bt = Math.min(r, h / 2 - 0.002, w / 2 - 0.002, d / 2 - 0.002);
+  const W = w - 2 * bt, D = d - 2 * bt, H = h - 2 * bt;
+  const x = -W / 2, y = -D / 2, c = Math.min(bt, W / 2, D / 2);
+  const s = new THREE.Shape();
+  s.moveTo(x + c, y);
+  s.lineTo(x + W - c, y); s.quadraticCurveTo(x + W, y, x + W, y + c);
+  s.lineTo(x + W, y + D - c); s.quadraticCurveTo(x + W, y + D, x + W - c, y + D);
+  s.lineTo(x + c, y + D); s.quadraticCurveTo(x, y + D, x, y + D - c);
+  s.lineTo(x, y + c); s.quadraticCurveTo(x, y, x + c, y);
+  const g = new THREE.ExtrudeGeometry(s, { depth: H, bevelEnabled: true, bevelThickness: bt, bevelSize: bt, bevelSegments: seg, curveSegments: 5 });
+  g.rotateX(-PI / 2); g.center();
+  return g;
+}
+function rrect(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function limb(a, b, r1, r2, m, p) {
+  const d = b.clone().sub(a), l = d.length();
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, 12), m);
+  c.position.copy(a).add(b).multiplyScalar(0.5);
+  c.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+  c.castShadow = true; p.add(c); return c;
+}
+
+const glowTex = new THREE.CanvasTexture(makeCanvas(64, 64, g => {
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)');
+  r.addColorStop(0.28, 'rgba(255,255,255,.55)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+}));
+const starTex = new THREE.CanvasTexture(makeCanvas(64, 64, g => {
+  g.translate(32, 32); g.fillStyle = '#fffbe0';
+  g.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * PI / 4, r = i % 2 ? 6 : 28; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  g.closePath(); g.fill();
+}));
+const glowSprite = (col, s, op = 1, t = glowTex) => {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op, fog: false }));
+  sp.scale.set(s, s, 1); return sp;
+};
+
+/* Yumuşak temas gölgesi (Contact AO) */
+const aoTex = new THREE.CanvasTexture(makeCanvas(128, 128, g => {
+  const r = g.createRadialGradient(64, 64, 10, 64, 64, 62);
+  r.addColorStop(0, 'rgba(24,10,44,0.58)');
+  r.addColorStop(0.6, 'rgba(24,10,44,0.22)');
+  r.addColorStop(1, 'rgba(24,10,44,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+}));
+const aoMat = (op = 1) => new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, opacity: op, depthWrite: false });
+
+/* ---------- TEMİZ MOR-LAVANTA GÖKYÜZÜ (Üçgen mor tepeler kaldırıldı) ---------- */
+const skyTex = makeTex(makeCanvas(4, 512, g => {
+  const r = g.createLinearGradient(0, 0, 0, 512);
+  [[0, '#3a2368'], [0.22, '#624296'], [0.42, '#a372bc'], [0.53, '#dca5c9'], [0.68, '#9d74b8'], [1, '#4c3072']].forEach(s => r.addColorStop(s[0], s[1]));
+  g.fillStyle = r; g.fillRect(0, 0, 4, 512);
+}));
+scene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(480, 24, 16),
+  new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false })
+));
+
+/* ---------- PROSEDÜREL DOKULAR (KİREMİT, AHŞAP, SHOJI PENCERE, HALAT) ---------- */
+const woodTex = (base, dk, lt) => makeTex(makeCanvas(256, 256, g => {
+  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 65; i++) {
+    const y = rand() * 256; g.globalAlpha = rr(0.07, 0.22);
+    g.strokeStyle = rand() > 0.5 ? dk : lt; g.lineWidth = rr(1, 3);
+    g.beginPath();
+    for (let x = 0; x <= 256; x += 16) { const yy = y + Math.sin(x * 0.02 + i) * 3; x ? g.lineTo(x, yy) : g.moveTo(x, yy); }
+    g.stroke();
+  }
+  g.globalAlpha = 0.26; g.strokeStyle = dk; g.lineWidth = 2.5;
+  for (let y = 0; y < 256; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+}), [2, 2]);
+
+/* Gerçekçi Stilize Japon/Dojo Kiremit Dokusu (Map + BumpMap) */
+function makeRoofTileCanvases() {
+  const W = 512, H = 512, cols = 8, rows = 8, cw = W / cols, rh = H / rows;
+  const colC = makeCanvas(W, H, g => {
+    g.fillStyle = '#38255c'; g.fillRect(0, 0, W, H);
+    for (let r = 0; r < rows; r++) {
+      const y = r * rh;
+      for (let c = 0; c < cols; c++) {
+        const x = c * cw;
+        // Kiremit yuvarlak oluk gradyanı (sol koyu -> orta parlak lavanta -> sağ koyu)
+        const gr = g.createLinearGradient(x, y, x + cw, y);
+        gr.addColorStop(0, '#332257');
+        gr.addColorStop(0.18, '#543c82');
+        gr.addColorStop(0.45, '#7e63b3');
+        gr.addColorStop(0.75, '#59408a');
+        gr.addColorStop(1, '#2b1b4a');
+        g.fillStyle = gr;
+        g.fillRect(x + 1, y, cw - 2, rh);
+        // Alt bindirme gölgesi (üst üste binen kiremit hissi)
+        const sh = g.createLinearGradient(0, y + rh - 18, 0, y + rh);
+        sh.addColorStop(0, 'rgba(22,10,42,0)');
+        sh.addColorStop(0.72, 'rgba(22,10,42,0.55)');
+        sh.addColorStop(1, 'rgba(18,8,36,0.85)');
+        g.fillStyle = sh;
+        g.fillRect(x, y + rh - 18, cw, 18);
+        // Üst kenar ince parlaklık
+        g.fillStyle = 'rgba(205,185,255,0.22)';
+        g.fillRect(x + 6, y + 2, cw - 12, 4);
+      }
+    }
+  });
+  const bumpC = makeCanvas(W, H, g => {
+    g.fillStyle = '#202020'; g.fillRect(0, 0, W, H);
+    for (let r = 0; r < rows; r++) {
+      const y = r * rh;
+      for (let c = 0; c < cols; c++) {
+        const x = c * cw;
+        const gr = g.createLinearGradient(x, y, x + cw, y);
+        gr.addColorStop(0, '#181818');
+        gr.addColorStop(0.5, '#f0f0f0');
+        gr.addColorStop(1, '#181818');
+        g.fillStyle = gr; g.fillRect(x + 1, y, cw - 2, rh - 5);
+        g.fillStyle = '#080808'; g.fillRect(x, y + rh - 6, cw, 6);
+      }
+    }
+  });
+  const map = makeTex(colC, [2.2, 1.4]);
+  const bump = new THREE.CanvasTexture(bumpC);
+  bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+  bump.repeat.set(2.2, 1.4); bump.anisotropy = 8;
+  return { map, bump };
+}
+const roofTiles = makeRoofTileCanvases();
+
+/* Köşk İçi Ahşap Kafesli Sıcak Pencere (Shoji) Dokusu */
+const shojiTex = makeTex(makeCanvas(256, 256, g => {
+  const gr = g.createRadialGradient(128, 128, 20, 128, 128, 160);
+  gr.addColorStop(0, '#fff2c2'); gr.addColorStop(1, '#e6aa5c');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#5c311a'; g.lineWidth = 10;
+  for (let i = 0; i <= 4; i++) {
+    g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 256); g.stroke();
+    g.beginPath(); g.moveTo(0, i * 64); g.lineTo(256, i * 64); g.stroke();
+  }
+  g.lineWidth = 18; g.strokeRect(0, 0, 256, 256);
+}));
+
+const ropeTex = makeTex(makeCanvas(128, 32, g => {
+  g.fillStyle = '#d8ab52'; g.fillRect(0, 0, 128, 32);
+  g.strokeStyle = '#9c6e24'; g.lineWidth = 5;
+  for (let x = -32; x < 160; x += 14) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 22, 32); g.stroke(); }
+}), [10, 1]);
+
+/* Malzemeler */
+const gold = M(0xebb84d, 0.26, { metalness: 0.85, envMapIntensity: 1.0 });
+const darkGold = M(0xb8822a, 0.35, { metalness: 0.8, envMapIntensity: 0.9 });
+const gunmetal = M(0x3b4152, 0.34, { metalness: 0.8, envMapIntensity: 1.05 });
+const darkArmor = M(0x232733, 0.44, { metalness: 0.7, envMapIntensity: 0.9 });
+const orangeTrim = M(0xf58025, 0.4, { metalness: 0.15 });
+const cyanGlow = M(0x5effe2, 0.15, { emissive: 0x2ef2cf, emissiveIntensity: 2.0 });
+const coreGlow = M(0xffc252, 0.15, { emissive: 0xff7711, emissiveIntensity: 2.2 });
+const purpleWood = M(0xffffff, 0.74, { map: woodTex('#6b488c', '#43285e', '#8a63ad') });
+const dojoWood = M(0xffffff, 0.76, { map: woodTex('#a86c44', '#693c1f', '#cc8f62') });
+const dojoDark = M(0x5c331d, 0.84);
+const tileMat = M(0xffffff, 0.52, { map: roofTiles.map, bumpMap: roofTiles.bump, bumpScale: 0.28, metalness: 0.08, side: THREE.DoubleSide });
+const tileCapMat = M(0x4f387a, 0.55);
+const ropeMat = M(0xffffff, 0.72, { map: ropeTex });
+
+/* ---------- IŞIKLANDIRMA ---------- */
+scene.add(new THREE.HemisphereLight(0xf2d9ff, 0x5c3e7a, 0.8));
+const sun = new THREE.DirectionalLight(0xffedd4, 1.25);
+sun.position.set(-13, 26, 15); sun.target.position.set(0, 3, 0);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 85 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+const rim = new THREE.DirectionalLight(0xffb86c, 0.52); rim.position.set(14, 12, -18); scene.add(rim);
+
+/* ---------- ALT PLATFORM (AHŞAP/ALTIN KENARLI DOJO TERASI) ---------- */
+const floorT = makeTex(makeCanvas(256, 256, g => {
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    g.fillStyle = (r + c) % 2 ? '#65438a' : '#7b57a3';
+    g.fillRect(c * 64, r * 64, 64, 64);
+    g.strokeStyle = 'rgba(35,16,65,0.28)'; g.lineWidth = 2; g.strokeRect(c * 64 + 1, r * 64 + 1, 62, 62);
+  }
+}), [16, 16]);
+mesh(rbox(34, 1.8, 36, 0.35), M(0xffffff, 0.84, { map: floorT }), 0, -0.9, 0, scene, false).receiveShadow = true;
+/* Teras kenar bordürleri ve köşe sütuncukları */
+mesh(rbox(34.4, 0.36, 0.65, 0.08), dojoWood, 0, 0.14, -17.8, scene, false);
+mesh(rbox(34.4, 0.36, 0.65, 0.08), dojoWood, 0, 0.14, 17.8, scene, false);
+[-1, 1].forEach(s => mesh(rbox(0.65, 0.36, 36.2, 0.08), dojoWood, s * 16.8, 0.14, 0, scene, false));
+for (let x = -14; x <= 14; x += 7) {
+  mesh(rbox(0.32, 1.2, 0.32, 0.05), dojoDark, x, 0.65, -17.8, scene, false);
+  mesh(rbox(0.42, 0.16, 0.42, 0.04), gold, x, 1.3, -17.8, scene, false);
+}
+mesh(rbox(28.5, 0.16, 0.16, 0.04), dojoDark, 0, 1.05, -17.8, scene, false);
+mesh(new THREE.PlaneGeometry(15.5, 19.5).rotateX(-PI / 2), aoMat(0.76), 0, 0.03, 0, scene, false);
+
+/* ---------- MASA & MOR-ALTIN ELMAS DESENLİ TAHTA ---------- */
+const table = new THREE.Group(); scene.add(table);
+mesh(rbox(11.8, 0.62, 15.6, 0.18), purpleWood, 0, TOP - 0.31, 0, table);
+mesh(rbox(10.8, 0.55, 14.6, 0.12), M(0x462d63, 0.85), 0, TOP - 0.88, 0, table);
+
+const legGeo = rbox(0.75, 2.5, 0.75, 0.12), footGeo = rbox(0.94, 0.22, 0.94, 0.06), rivetGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.055, 10);
+[[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+  mesh(legGeo, dojoDark, sx * 4.9, 1.25, sz * 6.7, table);
+  mesh(footGeo, gold, sx * 4.9, 0.11, sz * 6.7, table);
+  mesh(rivetGeo, gold, sx * 5.4, TOP + 0.02, sz * 7.3, table);
+});
+mesh(rbox(9.4, 0.2, 0.52, 0.06), gold, 0, TOP + 0.1, -5.82, table);
+mesh(rbox(9.4, 0.2, 0.52, 0.06), gold, 0, TOP + 0.1, 5.82, table);
+[-1, 1].forEach(s => mesh(rbox(0.52, 0.2, 12.16, 0.06), gold, s * 4.42, TOP + 0.1, 0, table));
+[[-4.42, -5.82], [4.42, -5.82], [-4.42, 5.82], [4.42, 5.82]].forEach(([x, z]) => {
+  mesh(rbox(0.76, 0.24, 0.76, 0.05), darkGold, x, TOP + 0.12, z, table);
+  [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([dx, dz]) => mesh(rivetGeo, gold, x + dx, TOP + 0.25, z + dz, table));
+});
+
+const COLS = 8, ROWS = 11, T = 128;
+function boardCanvas(bump) {
+  return makeCanvas(COLS * T, ROWS * T, g => {
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const isP = (r + c) % 2 === 0, x = c * T, y = r * T;
+      g.fillStyle = bump ? '#888' : isP ? '#7c5ba8' : '#e8be5c';
+      g.fillRect(x, y, T, T);
+      if (isP) {
+        g.fillStyle = bump ? '#6e6e6e' : '#6a4996';
+        g.beginPath(); g.moveTo(x + T / 2, y + 14); g.lineTo(x + T - 14, y + T / 2); g.lineTo(x + T / 2, y + T - 14); g.lineTo(x + 14, y + T / 2); g.closePath(); g.fill();
+      } else {
+        g.fillStyle = bump ? '#9a9a9a' : 'rgba(255,246,205,0.28)';
+        g.fillRect(x + 10, y + 10, T - 20, T - 20);
+      }
+      g.strokeStyle = bump ? '#2b2b2b' : 'rgba(58,32,88,0.42)'; g.lineWidth = 3.5; g.strokeRect(x + 1.5, y + 1.5, T - 3, T - 3);
+    }
+  });
+}
+const bt = makeTex(boardCanvas(false)), bb = new THREE.CanvasTexture(boardCanvas(true));
+bt.anisotropy = bb.anisotropy = 8;
+const boardMesh = mesh(new THREE.PlaneGeometry(8.2, 11.1).rotateX(-PI / 2), M(0xffffff, 0.58, { map: bt, bumpMap: bb, bumpScale: 0.45 }), 0, TOP + 0.01, 0, table, false);
+boardMesh.receiveShadow = true;
+
+const hazT = makeTex(makeCanvas(512, 32, g => {
+  g.fillStyle = '#f7d24d'; g.fillRect(0, 0, 512, 32);
+  g.fillStyle = '#d93434';
+  for (let x = -32; x < 544; x += 32) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 16, 32); g.lineTo(x + 32, 0); g.lineTo(x + 16, 0); g.closePath(); g.fill(); }
+}));
+mesh(new THREE.PlaneGeometry(8.2, 0.22).rotateX(-PI / 2), M(0xffffff, 0.5, { map: hazT }), 0, TOP + 0.018, 3.62, table, false);
+
+/* Altın halkalı direkler ve sarkık halatlar */
+const leftPts = [[-4.46, 4.2], [-4.46, 1.7], [-4.46, -0.8], [-4.46, -3.3], [-4.46, -5.82]];
+const rightPts = [[4.46, -5.82], [4.46, -3.3], [4.46, -0.8], [4.46, 1.7], [4.46, 4.2]];
+const ringPost = (x, z) => {
+  const g = new THREE.Group(); g.position.set(x, TOP + 0.18, z); table.add(g);
+  mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.16, 14), darkGold, 0, 0.08, 0, g);
+  mesh(new THREE.CylinderGeometry(0.075, 0.115, 0.95, 14), gold, 0, 0.58, 0, g);
+  mesh(new THREE.SphereGeometry(0.11, 12, 10), gold, 0, 1.02, 0, g);
+  const ring = mesh(new THREE.TorusGeometry(0.21, 0.048, 10, 22), gold, 0, 1.22, 0, g);
+  ring.rotation.y = Math.abs(x) > 4 ? PI / 2 : 0;
+};
+const addRopeChain = (pts) => {
+  pts.forEach(p => ringPost(p[0], p[1]));
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = V(pts[i][0], TOP + 1.1, pts[i][1]), b = V(pts[i + 1][0], TOP + 1.1, pts[i + 1][1]);
+    const mid = a.clone().lerp(b, 0.5); mid.y -= 0.36;
+    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, mid, b]), 14, 0.055, 8, false), ropeMat, 0, 0, 0, table);
+  }
+};
+addRopeChain(leftPts); addRopeChain(rightPts);
+ringPost(-2.15, -5.82); ringPost(2.15, -5.82);
+[[-4.46, -5.82, -2.15, -5.82], [2.15, -5.82, 4.46, -5.82]].forEach(([x1, z1, x2, z2]) => {
+  const a = V(x1, TOP + 1.1, z1), b = V(x2, TOP + 1.1, z2), m = a.clone().lerp(b, 0.5); m.y -= 0.28;
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, m, b]), 12, 0.055, 8, false), ropeMat, 0, 0, 0, table);
+});
+[-4.52, 4.52].forEach(x => {
+  mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.56, 12), darkArmor, x, TOP + 0.44, 3.62, table);
+  mesh(new THREE.SphereGeometry(0.18, 16, 12), M(0xe85a68, 0.35), x, TOP + 0.8, 3.62, table);
+});
+
+/* ---------- BLOKLAR, SANDIK & TAMPONLAR ---------- */
+const COL = { r: 0xdc4444, y: 0xf2be38, b: 0x4b8fd6 };
+const blkGeo = rbox(0.94, 0.54, 0.94, 0.12), blkAoGeo = new THREE.PlaneGeometry(1.22, 1.22).rotateX(-PI / 2), blkAoMat = aoMat(0.58);
+
+function decal(c, t) {
+  return makeTex(makeCanvas(128, 128, g => {
+    const C = new THREE.Color(c), lt = C.clone().offsetHSL(0, 0, 0.09).getStyle(), dk = C.clone().offsetHSL(0, 0, -0.16).getStyle();
+    g.fillStyle = lt; rrect(g, 8, 8, 112, 112, 20); g.fill(); g.lineWidth = 6; g.strokeStyle = dk; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.22)'; rrect(g, 16, 14, 96, 26, 10); g.fill();
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = g.lineCap = 'round';
+    g.lineWidth = 9; g.strokeStyle = 'rgba(55,18,12,.88)'; g.fillStyle = '#fff8e6';
+    if (t === '*5') { g.font = '900 54px Arial'; g.strokeText('★5', 64, 68); g.fillText('★5', 64, 68); }
+    else { g.font = '900 76px Arial'; g.strokeText(t, 64, 70); g.fillText(t, 64, 70); }
+  }));
+}
+
+const blocks = [];
+function mkBlock(c, t) {
+  const g = new THREE.Group();
+  mesh(blkAoGeo, blkAoMat, 0, 0.008, 0, g, false);
+  mesh(blkGeo, M(c, 0.42, { envMapIntensity: 0.45 }), 0, 0.27, 0, g);
+  const d = mesh(new THREE.PlaneGeometry(0.8, 0.8).rotateX(-PI / 2), M(0xffffff, 0.45, { map: decal(c, t), transparent: true }), 0, 0.545, 0, g, false);
+  d.receiveShadow = true; return g;
+}
+
+function mkBigChest() {
+  const g = new THREE.Group(), woodM = M(0xffffff, 0.62, { map: woodTex('#9e6234', '#593114', '#c78852') });
+  mesh(new THREE.PlaneGeometry(2.4, 1.8).rotateX(-PI / 2), aoMat(0.7), 0, 0.01, 0, g, false);
+  mesh(rbox(1.92, 0.76, 1.26, 0.08), woodM, 0, 0.38, 0, g);
+  const lid = mesh(new THREE.CylinderGeometry(0.63, 0.63, 1.92, 20, 1, false, 0, PI), woodM, 0, 0.76, 0, g); lid.rotation.z = PI / 2;
+  [-0.72, 0, 0.72].forEach(x => {
+    mesh(rbox(0.16, 0.8, 1.32, 0.03), gold, x, 0.4, 0, g);
+    const band = mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.16, 20, 1, false, 0, PI), gold, x, 0.76, 0, g); band.rotation.z = PI / 2;
+  });
+  mesh(rbox(0.36, 0.42, 0.14, 0.04), gold, 0, 0.6, 0.66, g);
+  mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 10), darkArmor, 0, 0.64, 0.73, g).rotation.x = PI / 2;
+  mesh(new THREE.BoxGeometry(0.05, 0.12, 0.06), darkArmor, 0, 0.55, 0.73, g);
+  return g;
+}
+
+function mkBumper(x, z) {
+  const g = new THREE.Group(); g.position.set(x, TOP + 0.01, z); table.add(g);
+  mesh(blkAoGeo, blkAoMat, 0, 0.008, 0, g, false);
+  mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.24, 24), M(0x2b6ab5, 0.35, { metalness: 0.35 }), 0, 0.12, 0, g);
+  mesh(new THREE.TorusGeometry(0.38, 0.075, 10, 24), M(0x9ce0ff, 0.25, { metalness: 0.4 }), 0, 0.26, 0, g).rotation.x = PI / 2;
+  mesh(new THREE.CylinderGeometry(0.28, 0.31, 0.11, 22), cyanGlow, 0, 0.27, 0, g, false);
+  const gl = glowSprite(0x52ffdf, 1.5, 0.5); gl.position.y = 0.34; g.add(gl);
+}
+mkBumper(-3.35, -0.95); mkBumper(3.35, -0.95);
+
+const chest = mkBigChest(); chest.position.set(-0.45, TOP + 0.01, -2.15); table.add(chest);
+blocks.push({ g: chest, x: -0.45, z: -2.15, pulse: 0, hw: 1.08, hd: 0.8 });
+
+const LAY = [
+  [0, 4, 'r', '3'], [1, 4, 'r', '3'], [2, 4, 'y', '4'], [3, 4, 'b', '1'], [5, 4, 'r', '3'], [6, 4, 'y', '*5'],
+  [1, 5, 'r', '3'], [2, 5, 'r', '3'], [3, 5, 'r', '3'], [4, 5, 'r', '3'], [7, 5, 'y', '*5'],
+  [4, 3, 'r', '3'], [5, 3, 'r', '3']
+];
+LAY.forEach(([c, r, t, n]) => {
+  const g = mkBlock(COL[t], n), x = c - 3.5, z = r - 4.45;
+  g.position.set(x, TOP + 0.01, z); table.add(g);
+  blocks.push({ g, x, z, pulse: 0, hw: 0.66, hd: 0.66 });
+});
+
+/* ---------- TOP FIRLATICILAR & KRONOMETRE ---------- */
+function mkCannon(scale = 1) {
+  const g = new THREE.Group(), barrel = new THREE.Group(); g.add(barrel); g.scale.setScalar(scale);
+  mesh(new THREE.PlaneGeometry(1.6, 1.6).rotateX(-PI / 2), aoMat(0.6), 0, 0.01, 0, g, false);
+  mesh(new THREE.CylinderGeometry(0.7, 0.82, 0.24, 26), M(0x3a7bc4, 0.35, { metalness: 0.25 }), 0, 0.12, 0, g);
+  mesh(new THREE.TorusGeometry(0.7, 0.065, 10, 26), gold, 0, 0.24, 0, g).rotation.x = PI / 2;
+  const b = mesh(new THREE.CylinderGeometry(0.27, 0.35, 1.18, 22), M(0x4c8dd6, 0.32, { metalness: 0.35 }), 0, 0.58, -0.32, barrel); b.rotation.x = PI / 2;
+  mesh(new THREE.TorusGeometry(0.28, 0.07, 10, 22), gold, 0, 0.58, -0.9, barrel);
+  mesh(new THREE.SphereGeometry(0.46, 22, 18), gold, 0, 0.58, 0.18, barrel);
+  mesh(new THREE.SphereGeometry(0.15, 12, 10), gold, 0, 0.58, 0.66, barrel);
+  mesh(new THREE.CircleGeometry(0.21, 18), M(0x120d21, 1), 0, 0.58, -0.91, barrel, false);
+  g.userData.barrel = barrel; return g;
+}
+const cannon = mkCannon(1.0); cannon.position.set(2.95, TOP + 0.02, 4.65); cannon.rotation.y = 0.52; table.add(cannon);
+const enemyCannon = mkCannon(0.76); enemyCannon.position.set(1.2, TOP + 0.02, -5.05); enemyCannon.rotation.y = PI; table.add(enemyCannon);
+
+{
+  const sw = new THREE.Group(); sw.position.set(0.18, TOP + 0.02, -5.02); table.add(sw);
+  mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.14, 22), gold, 0, 0.35, 0, sw).rotation.x = PI / 2;
+  mesh(new THREE.CircleGeometry(0.28, 22), M(0xfff8eb, 0.55), 0, 0.35, 0.08, sw, false);
+  mesh(new THREE.BoxGeometry(0.03, 0.17, 0.02), darkArmor, 0, 0.41, 0.09, sw, false);
+  mesh(new THREE.BoxGeometry(0.13, 0.03, 0.02), M(0xd93434), 0.06, 0.35, 0.09, sw, false);
+  mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.14, 10), gold, 0, 0.72, 0, sw);
+}
+
+/* Altın toplar & parlak izler */
+const ballM = M(0xffd25a, 0.18, { metalness: 0.9, envMapIntensity: 1.2, emissive: 0x552a00, emissiveIntensity: 0.45 });
+const BX = 3.85, BZ = 5.3, balls = [];
+for (let i = 0; i < 5; i++) {
+  const m = mesh(new THREE.SphereGeometry(0.21, 20, 16), ballM, 0, TOP + 0.3, 0);
+  const sh = mesh(new THREE.CircleGeometry(0.24, 14).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x1b0e2e, transparent: true, opacity: 0.35, depthWrite: false }), 0, TOP + 0.02, 0, scene, false);
+  const trail = [0, 1, 2, 3, 4].map(k => { const s = glowSprite(0xffde70, 0.8 - k * 0.12, 0.58 - k * 0.09); scene.add(s); return s; });
+  const a = rr(0, 6.28); balls.push({ m, sh, trail, x: rr(-2.8, 2.8), z: rr(-0.5, 3.8), vx: Math.cos(a) * 5.6, vz: Math.sin(a) * 5.6, t: rand() * 6 });
+}
+const flash = glowSprite(0xffe680, 2.2, 0, starTex); scene.add(flash);
+
+/* ---------- EFEKTLER & PUAN YAZILARI ---------- */
+const sparks = [];
+for (let i = 0; i < 110; i++) {
+  const s = glowSprite(0xffdf66, 0.5, 0, i % 3 === 0 ? starTex : glowTex);
+  s.visible = false; scene.add(s); sparks.push({ s, v: V(0, 0, 0), life: 0 });
+}
+function burst(x, y, z, n, col = 0xffdf66) {
+  let k = 0;
+  for (const p of sparks) {
+    if (p.life <= 0 && k < n) {
+      k++;
+      p.s.material.color.setHex(col);
+      p.s.position.set(x, y, z);
+      p.v.set(rr(-2.6, 2.6), rr(1.2, 4.0), rr(-2.6, 2.6));
+      p.life = rr(0.35, 0.85);
+      p.s.visible = true;
+    }
+  }
+}
+const txtT = (s, fg = '#ffe454', st = '#5c240e') => new THREE.CanvasTexture(makeCanvas(256, 128, g => {
+  g.font = '900 78px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 14; g.lineJoin = 'round'; g.strokeStyle = st; g.fillStyle = fg;
+  g.strokeText(s, 128, 66); g.fillText(s, 128, 66);
+}));
+const txtTex = [txtT('+10'), txtT('+12')], pops = [];
+for (let i = 0; i < 6; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: txtTex[i % 2], transparent: true, depthWrite: false, fog: false })); s.scale.set(1.55, 0.78, 1); s.visible = false; scene.add(s); pops.push({ s, life: 0 }); }
+const slapPop = new THREE.Sprite(new THREE.SpriteMaterial({ map: txtT('ŞLAK!', '#5effe2', '#2b144d'), transparent: true, depthWrite: false, fog: false }));
+slapPop.scale.set(2.6, 1.3, 1); slapPop.visible = false; scene.add(slapPop);
+
+/* Robot şaplak vurduğunda parlayan hilal darbe yayı */
+const slashMat = new THREE.MeshBasicMaterial({ color: 0xffd24d, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+const slashArc = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.35, 24, 1, -0.9, 1.8), slashMat);
+slashArc.visible = false;
+scene.add(slashArc);
+
+let score = 1306, combo = 26;
+const scEl = document.getElementById('sc'), cbTxt = document.getElementById('cbTxt');
+function hit(bl, b) {
+  bl.pulse = 1; score += 10; burst(b.x, TOP + 0.6, b.z, 8);
+  const p = pops.find(p => p.life <= 0); if (p) { p.life = 1; p.s.visible = true; p.s.position.set(bl.x, TOP + 1.25, bl.z); }
+}
+
+/* ---------- HİBRİT 3D ROBOT SİSTEMİ (robot.glb + İskelet/Animasyon Algılama + Yürüyüş) ---------- */
+const ROBOT_HOME = V(1.25, 0, -7.85);
+const npcRoot = new THREE.Group();
+npcRoot.position.copy(ROBOT_HOME);
+scene.add(npcRoot);
+mesh(new THREE.PlaneGeometry(4.4, 4.4).rotateX(-PI / 2), aoMat(0.75), 0, 0.04, 0, npcRoot, false);
+
+const robotPivot = new THREE.Group();
+npcRoot.add(robotPivot);
+
+const dizzyStars = new THREE.Group();
+dizzyStars.position.set(0, 6.45, 0);
+dizzyStars.visible = false;
+npcRoot.add(dizzyStars);
+for (let i = 0; i < 5; i++) {
+  const a = i * PI * 2 / 5;
+  mesh(new THREE.OctahedronGeometry(0.16, 0), M(0xffd44a, 0.3, { emissive: 0xffaa00, emissiveIntensity: 0.95 }), Math.cos(a) * 1.15, 0, Math.sin(a) * 1.15, dizzyStars, false);
+}
+
+/* Yedek eklemli robot (robot.glb yoksa kullanılır; kol ve bacak grupları hareketlidir) */
+const fbRig = {};
+function buildFallbackRobot() {
+  const g = new THREE.Group();
+  mesh(rbox(1.5, 0.52, 0.98, 0.14), darkArmor, 0, 2.05, 0, g);
+  [-1, 1].forEach(s => {
+    const leg = new THREE.Group(); leg.position.set(s * 0.48, 1.9, 0); g.add(leg);
+    mesh(rbox(0.56, 1.5, 0.6, 0.12), gunmetal, 0, -0.85, 0, leg);
+    mesh(rbox(0.66, 0.4, 0.88, 0.12), darkArmor, 0, -1.68, 0.14, leg);
+    mesh(rbox(0.6, 0.1, 0.66, 0.03), orangeTrim, 0, -1.42, 0, leg);
+    fbRig[s < 0 ? 'legL' : 'legR'] = leg;
+  });
+  mesh(rbox(1.92, 1.62, 1.22, 0.32), gunmetal, 0, 3.26, 0, g);
+  mesh(new THREE.TorusGeometry(0.33, 0.08, 12, 24), gold, 0, 3.22, 0.64, g);
+  mesh(new THREE.SphereGeometry(0.26, 20, 16), coreGlow, 0, 3.22, 0.62, g, false);
+  [-1, 1].forEach(s => {
+    const arm = new THREE.Group(); arm.position.set(s * 1.32, 3.85, 0.02); g.add(arm);
+    mesh(new THREE.SphereGeometry(0.64, 20, 14, 0, PI * 2, 0, PI * 0.58), gunmetal, 0, 0, 0, arm).scale.set(1.08, 0.86, 1.04);
+    mesh(new THREE.TorusGeometry(0.61, 0.075, 10, 24), gold, 0, -0.06, 0, arm).rotation.x = PI / 2;
+    mesh(rbox(0.46, 1.45, 0.46, 0.12), gunmetal, 0, -0.85, 0.1, arm);
+    mesh(rbox(0.54, 0.44, 0.54, 0.12), darkArmor, 0, -1.7, 0.15, arm);
+    fbRig[s < 0 ? 'armL' : 'armR'] = arm;
+  });
+  const hd = new THREE.Group(); hd.position.set(0, 4.42, 0); g.add(hd);
+  mesh(new THREE.SphereGeometry(0.98, 28, 22), gunmetal, 0, 0.86, 0.04, hd).scale.set(1.06, 0.96, 1.0);
+  mesh(rbox(1.38, 0.54, 0.32, 0.11), M(0x0f1118, 0.25), 0, 0.88, 0.84, hd);
+  mesh(rbox(0.38, 0.18, 0.08, 0.04), cyanGlow, -0.3, 0.9, 0.99, hd, false).rotation.z = -0.14;
+  mesh(rbox(0.38, 0.18, 0.08, 0.04), cyanGlow, 0.3, 0.9, 0.99, hd, false).rotation.z = 0.14;
+  const band = mesh(new THREE.TorusGeometry(0.96, 0.165, 12, 30), orangeTrim, 0, 1.22, 0.05, hd);
+  band.rotation.x = PI / 2; band.scale.set(1.06, 1.02, 1.25);
+  return g;
+}
+const fallbackRobot = buildFallbackRobot();
+robotPivot.add(fallbackRobot);
+
+/* GLB Yükleyici + Otomatik İskelet (Bone) ve Animasyon Algılayıcı */
+const gltfLoader = new GLTFLoader();
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/');
+gltfLoader.setDRACOLoader(dracoLoader);
+
+let loadedRobot = null;
+let mixer = null;
+let actions = {};
+let activeAction = null;
+let glbBones = {};
+let hasRig = false;
+let robotBaseRotY = 0;
+
+function switchClip(name) {
+  const next = actions[name] || actions.idle;
+  if (!next || next === activeAction) return;
+  if (activeAction) activeAction.fadeOut(0.2);
+  next.reset().fadeIn(0.2).play();
+  activeAction = next;
+}
+
+const glbCandidates = ['./assets/robot.glb', './varliklar/robot.glb', './robot.glb'];
+function tryLoadRobot(idx = 0) {
+  if (idx >= glbCandidates.length) {
+    setStatus('⚠️ robot.glb bulunamadı (eklemli yedek robot aktif)', 5000);
+    return;
+  }
+  gltfLoader.load(glbCandidates[idx], (gltf) => {
+    const model = gltf.scene;
+    let boneCount = 0;
+    model.traverse(obj => {
+      if (obj.isMesh) {
+        obj.castShadow = true; obj.receiveShadow = true;
+        if (obj.material) obj.material.envMapIntensity = 1.05;
+      }
+      if (obj.isBone) {
+        boneCount++;
+        const n = obj.name.toLowerCase();
+        if (!glbBones.legL && (n.includes('leftupleg') || n.includes('thigh_l') || n.includes('l_thigh') || n.includes('left_leg'))) glbBones.legL = { b: obj, rx: obj.rotation.x, rz: obj.rotation.z };
+        if (!glbBones.legR && (n.includes('rightupleg') || n.includes('thigh_r') || n.includes('r_thigh') || n.includes('right_leg'))) glbBones.legR = { b: obj, rx: obj.rotation.x, rz: obj.rotation.z };
+        if (!glbBones.armL && (n.includes('leftarm') || n.includes('upperarm_l') || n.includes('l_upperarm') || n.includes('left_arm'))) glbBones.armL = { b: obj, rx: obj.rotation.x, rz: obj.rotation.z };
+        if (!glbBones.armR && (n.includes('rightarm') || n.includes('upperarm_r') || n.includes('r_upperarm') || n.includes('right_arm'))) glbBones.armR = { b: obj, rx: obj.rotation.x, rz: obj.rotation.z };
+        if (!glbBones.spine && (n.includes('spine') || n.includes('chest'))) glbBones.spine = { b: obj, rx: obj.rotation.x, ry: obj.rotation.y };
+      }
+    });
+
+    const box = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3(), center = new THREE.Vector3();
+    box.getSize(size); box.getCenter(center);
+    const targetHeight = 6.1;
+    const scale = targetHeight / (size.y || 1);
+    model.scale.setScalar(scale);
+    model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+
+    robotPivot.remove(fallbackRobot);
+    robotPivot.add(model);
+    loadedRobot = model;
+    dizzyStars.position.y = targetHeight + 0.45;
+    hasRig = boneCount > 0;
+
+    if (gltf.animations && gltf.animations.length > 0) {
+      mixer = new THREE.AnimationMixer(model);
+      gltf.animations.forEach((clip, i) => {
+        const n = clip.name.toLowerCase();
+        const act = mixer.clipAction(clip);
+        if (n.includes('walk') || n.includes('run')) actions.walk = act;
+        else if (n.includes('slap') || n.includes('attack') || n.includes('punch') || n.includes('hit')) actions.slap = act;
+        else if (n.includes('idle') || i === 0) actions.idle = act;
+      });
+      if (!actions.idle) actions.idle = mixer.clipAction(gltf.animations[0]);
+      switchClip('idle');
+    }
+
+    if (hasRig) setStatus(`✅ robot.glb yüklendi (🦴 ${boneCount} kemik algılandı)`, 4500);
+    else setStatus('✅ robot.glb yüklendi (Prosedürel yürüyüş aktif)', 4500);
+  }, undefined, () => tryLoadRobot(idx + 1));
+}
+tryLoadRobot();
+
+document.getElementById('rotBtn').addEventListener('click', () => {
+  robotBaseRotY += PI / 2;
+  setStatus('🔄 Robot yönü 90° döndürüldü', 1600);
+});
+
+/* ---------- HAKEM FİGÜRÜ ---------- */
+const ref = new THREE.Group(); ref.position.set(5.2, TOP, -0.55); table.add(ref);
+const refT = makeTex(makeCanvas(64, 64, g => { g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#1c1e26'; for (let x = 0; x < 64; x += 12) g.fillRect(x, 0, 6, 64); }));
+mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.72, 14), M(0xffffff, 0.6, { map: refT }), 0, 0.42, 0, ref);
+mesh(new THREE.SphereGeometry(0.2, 14, 10), M(0xf1be98, 0.65), 0, 0.92, 0, ref);
+mesh(new THREE.CylinderGeometry(0.21, 0.22, 0.16, 12), darkArmor, 0, 1.08, 0, ref);
+mesh(new THREE.BoxGeometry(0.28, 0.04, 0.22), darkArmor, 0, 1.01, 0.14, ref);
+mesh(new THREE.BoxGeometry(0.48, 0.1, 0.48), darkGold, 0, 0.04, 0, ref);
+
+/* ---------- DETAYLI KİREMİTLİ PAGODA KÖŞKLERİ ---------- */
+const lanternLights = [], swayLanterns = [];
+function hangingLantern(x, y, z, p) {
+  const g = new THREE.Group(); g.position.set(x, y, z); p.add(g);
+  mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.65, 6), darkArmor, 0, -0.32, 0, g, false);
+  mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.14, 14), dojoDark, 0, -0.66, 0, g);
+  const lMat = M(0xffe69c, 0.28, { emissive: 0xffaa33, emissiveIntensity: 1.45 });
+  mesh(new THREE.SphereGeometry(0.5, 18, 14), lMat, 0, -1.12, 0, g, false).scale.set(1, 1.28, 1);
+  for (let i = 0; i < 5; i++) {
+    mesh(new THREE.TorusGeometry(0.49 * Math.sin((i + 1) * PI / 6) + 0.08, 0.025, 6, 18), M(0xd47a28, 0.6), 0, -0.78 - i * 0.17, 0, g, false).rotation.x = PI / 2;
+  }
+  mesh(new THREE.CylinderGeometry(0.3, 0.25, 0.14, 14), dojoDark, 0, -1.72, 0, g);
+  mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.35, 8), M(0xc93030, 0.7), 0, -1.95, 0, g, false);
+  const gl = glowSprite(0xffbc52, 3.8, 0.68); gl.position.y = -1.12; g.add(gl);
+  const l = new THREE.PointLight(0xffb452, 1.8, 18, 1.6); l.position.y = -1.15; g.add(l);
+  lanternLights.push(l); swayLanterns.push({ g, ph: rand() * 6 });
+}
+
+/* Gerçekçi kavisli, kiremit dokulu, saçak ağızlı ve altın mahyalı Pagoda Çatısı */
+function mkPagodaRoofTier(wBot, dBot, wTop, dTop, height, curveLift, p, yBase) {
+  const g = new THREE.Group(); g.position.y = yBase; p.add(g);
+  const segU = 12, segV = 7;
+
+  // 4 eğimli kavisli çatı yüzeyi oluşturan yardımcı
+  function buildSlope(p0, p1, p2, p3, repU) {
+    const pos = [], uvs = [], idx = [];
+    for (let iv = 0; iv <= segV; iv++) {
+      const v = iv / segV;
+      const yCurve = Math.pow(v, 1.38) * height;
+      for (let iu = 0; iu <= segU; iu++) {
+        const u = iu / segU;
+        const bx = p0.x + (p1.x - p0.x) * u, bz = p0.z + (p1.z - p0.z) * u;
+        const tx = p3.x + (p2.x - p3.x) * u, tz = p3.z + (p2.z - p3.z) * u;
+        const x = bx + (tx - bx) * v;
+        const z = bz + (tz - bz) * v;
+        // Köşelerde yukarı kıvrılan geleneksel Japon saçak eğimi
+        const edge = Math.abs(u * 2 - 1);
+        const cornerCurl = Math.pow(edge, 3.2) * curveLift * (1 - v);
+        pos.push(x, yCurve + cornerCurl, z);
+        uvs.push(u * repU, v);
+      }
+    }
+    for (let iv = 0; iv < segV; iv++) {
+      for (let iu = 0; iu < segU; iu++) {
+        const a = iv * (segU + 1) + iu, b = a + 1, c = a + (segU + 1), d = c + 1;
+        idx.push(a, b, d, a, d, c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    mesh(geo, tileMat, 0, 0, 0, g, true);
+  }
+
+  const hwB = wBot / 2, hdB = dBot / 2, hwT = wTop / 2, hdT = dTop / 2;
+  const B = [V(-hwB, 0, hdB), V(hwB, 0, hdB), V(hwB, 0, -hdB), V(-hwB, 0, -hdB)];
+  const T4 = [V(-hwT, height, hdT), V(hwT, height, hdT), V(hwT, height, -hdT), V(-hwT, height, -hdT)];
+
+  buildSlope(B[0], B[1], T4[1], T4[0], 1.15); // Ön (+Z)
+  buildSlope(B[1], B[2], T4[2], T4[1], 1.25); // Sağ (+X)
+  buildSlope(B[2], B[3], T4[3], T4[2], 1.15); // Arka (-Z)
+  buildSlope(B[3], B[0], T4[0], T4[3], 1.25); // Sol (-X)
+
+  // Saçak kenarı yuvarlak kiremit ağızları (referans görseldeki o-o-o sırası)
+  const capGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.16, 10);
+  const goldRimGeo = new THREE.TorusGeometry(0.11, 0.025, 6, 12);
+  function addEaveCaps(a, b, count, faceAxis) {
+    for (let i = 1; i < count; i++) {
+      const u = i / count;
+      const edge = Math.abs(u * 2 - 1);
+      const lift = Math.pow(edge, 3.2) * curveLift;
+      const x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u;
+      const cap = mesh(capGeo, tileCapMat, x, lift - 0.04, z, g, false);
+      const rimC = mesh(goldRimGeo, gold, x, lift - 0.04, z, g, false);
+      if (faceAxis === 'z') {
+        cap.rotation.x = PI / 2;
+        rimC.position.z += Math.sign(z) * 0.085;
+      } else {
+        cap.rotation.z = PI / 2;
+        rimC.rotation.y = PI / 2;
+        rimC.position.x += Math.sign(x) * 0.085;
+      }
+    }
+  }
+  addEaveCaps(B[0], B[1], 12, 'z');
+  addEaveCaps(B[2], B[3], 12, 'z');
+  addEaveCaps(B[1], B[2], 13, 'x');
+  addEaveCaps(B[3], B[0], 13, 'x');
+
+  // 4 Köşe boyunca uzanan kıvrımlı altın omurga (köşe mahyaları)
+  for (let i = 0; i < 4; i++) {
+    const pts = [];
+    for (let k = 0; k <= 6; k++) {
+      const v = k / 6;
+      const x = B[i].x + (T4[i].x - B[i].x) * v;
+      const z = B[i].z + (T4[i].z - B[i].z) * v;
+      const y = Math.pow(v, 1.38) * height + curveLift * (1 - v) + 0.08;
+      pts.push(V(x, y, z));
+    }
+    // Dışa doğru zarif kıvrımlı altın uç
+    const tipDir = V(Math.sign(B[i].x), 0.72, Math.sign(B[i].z)).normalize();
+    pts.unshift(pts[0].clone().addScaledVector(tipDir, 0.55));
+    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 0.13, 8, false), gold, 0, 0, 0, g);
+    mesh(new THREE.SphereGeometry(0.18, 10, 8), gold, pts[0].x, pts[0].y, pts[0].z, g);
+  }
+
+  // Üst tepe altın mahyası ve süs küreleri
+  if (wTop > 0.2 || dTop > 0.2) {
+    mesh(rbox(wTop + 0.45, 0.28, dTop + 0.45, 0.06), gold, 0, height + 0.1, 0, g);
+  }
+}
+
+function mkPavilion(side) {
+  const g = new THREE.Group(); g.position.set(side * 11.4, 0, -6.2); g.rotation.y = -side * 0.28; scene.add(g);
+
+  // Yükseltilmiş ahşap teras güvertesi & merdiven
+  mesh(rbox(7.8, 2.2, 9.2, 0.16), dojoWood, 0, 1.1, 0, g);
+  mesh(rbox(8.1, 0.22, 9.5, 0.05), dojoDark, 0, 2.22, 0, g);
+  for (let i = 0; i < 4; i++) mesh(rbox(3.6, 0.36, 1.1, 0.06), dojoWood, -side * 1.15, 0.24 + i * 0.48, 4.95 - i * 0.38, g);
+
+  // Ahşap korkuluklar + altın başlıklar
+  [-3.6, 3.6].forEach(z => {
+    mesh(rbox(7.2, 0.16, 0.18, 0.04), dojoDark, 0, 3.3, z, g);
+    mesh(rbox(7.2, 0.1, 0.12, 0.03), dojoWood, 0, 2.75, z, g);
+  });
+  for (let x = -3.3; x <= 3.35; x += 1.1) {
+    mesh(rbox(0.16, 1.15, 0.16, 0.04), dojoDark, x, 2.75, 3.6, g);
+    mesh(rbox(0.16, 1.15, 0.16, 0.04), dojoDark, x, 2.75, -3.6, g);
+  }
+  mesh(rbox(0.24, 0.2, 0.24, 0.04), gold, -side * 3.3, 3.45, 3.6, g);
+
+  // 4 Kırmızı lake sütun + taş kaideler + altın bilezikler
+  [[-3.0, -3.4], [3.0, -3.4], [-3.0, 3.4], [3.0, 3.4]].forEach(([px, pz]) => {
+    mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.42, 12), S(0x7d748c), px, 2.45, pz, g);
+    mesh(new THREE.CylinderGeometry(0.4, 0.45, 5.4, 16), M(0xa63a2b, 0.62), px, 5.25, pz, g);
+    [2.85, 4.7, 6.75].forEach(ry => mesh(new THREE.TorusGeometry(0.45, 0.075, 10, 20), gold, px, ry, pz, g).rotation.x = PI / 2);
+    // Üst ahşap destek dirseği (Dougong detayı)
+    mesh(rbox(1.1, 0.26, 1.1, 0.05), dojoDark, px, 7.82, pz, g);
+  });
+
+  // İç kafesli sıcak ışıklı Shoji arka duvarı
+  const shojiMat = M(0xffffff, 0.65, { map: shojiTex, emissive: 0xffaa44, emissiveIntensity: 0.35 });
+  mesh(rbox(5.4, 4.6, 0.24, 0.04), shojiMat, 0, 4.9, -3.35, g, false);
+  mesh(rbox(0.24, 4.6, 6.2, 0.04), shojiMat, side * 2.95, 4.9, 0, g, false);
+
+  // Çatı altı mertek kirişleri (ahşap çerçeve)
+  mesh(rbox(8.2, 0.38, 9.6, 0.08), dojoDark, 0, 8.02, 0, g);
+  for (let x = -3.4; x <= 3.45; x += 0.85) {
+    mesh(rbox(0.14, 0.16, 10.1, 0.03), dojoWood, x, 8.18, 0, g, false);
+  }
+
+  // 2 Katlı Detaylı Kiremit Pagoda Çatısı!
+  mkPagodaRoofTier(10.6, 11.8, 5.2, 6.0, 2.45, 0.62, g, 8.22);
+  // Ara kat ahşap kule penceresi
+  mesh(rbox(4.6, 1.15, 5.2, 0.08), dojoDark, 0, 11.15, 0, g);
+  mesh(rbox(4.72, 0.72, 5.32, 0.04), shojiMat, 0, 11.15, 0, g, false);
+  // Üst çatı katı + altın alem
+  mkPagodaRoofTier(6.8, 7.6, 0.7, 1.6, 2.0, 0.52, g, 11.65);
+  mesh(new THREE.CylinderGeometry(0.08, 0.22, 1.1, 10), gold, 0, 14.2, 0, g);
+  mesh(new THREE.SphereGeometry(0.22, 12, 10), gold, 0, 14.78, 0, g);
+
+  // Köşk saçağından sarkan parlayan fener
+  hangingLantern(-side * 4.2, 8.15, 4.2, g);
+}
+mkPavilion(-1);
+mkPavilion(1);
+
+/* ---------- ÇOK PARÇALI UÇAN ADALAR & BONSAI AĞAÇLARI ---------- */
+const floaters = [];
+function mkBonsai(p, x, y, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); p.add(g);
+  const trunkM = S(0x7a4d2f), leaf1 = S(0x69a348), leaf2 = S(0x88bf5c);
+  limb(V(0, 0, 0), V(0.42, 1.15, 0.1), 0.34, 0.42, trunkM, g);
+  limb(V(0.38, 1.05, 0.1), V(-0.62, 2.15, -0.1), 0.22, 0.32, trunkM, g);
+  limb(V(0.32, 1.25, 0.1), V(1.22, 1.9, 0.22), 0.18, 0.26, trunkM, g);
+  [[-0.65, 2.4, -0.1, 1.12], [0.15, 2.75, 0.05, 0.95], [1.28, 2.12, 0.22, 0.9], [-1.18, 2.08, 0.12, 0.76]].forEach((q, i) => {
+    mesh(new THREE.IcosahedronGeometry(q[3], 1), i % 2 ? leaf2 : leaf1, q[0], q[1], q[2], g, false).scale.set(1.32, 0.64, 1.15);
+  });
+}
+
+function mkFloatingIsland(x, y, z, w, d, hasBonsai, hasRocks) {
+  const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+  const rkM = S(0x7e6d94), rkDk = S(0x5e4d73);
+  const mainRk = mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.54, Math.max(w, d) * 0.72, 7), rkM, 0, -Math.max(w, d) * 0.38, 0, g, false);
+  mainRk.rotation.x = PI; mainRk.rotation.y = rand() * 6;
+  for (let i = 0; i < 5; i++) {
+    const a = i * PI * 2 / 5 + rand(), rad = Math.min(w, d) * 0.3;
+    mesh(new THREE.DodecahedronGeometry(Math.min(w, d) * 0.26, 0), i % 2 ? rkDk : rkM, Math.cos(a) * rad, -0.55 - rand() * 0.45, Math.sin(a) * rad, g, false).scale.set(1.1, 1.15, 1.1);
+  }
+  mesh(rbox(w, 0.52, d, 0.12), dojoWood, 0, 0.2, 0, g, false);
+  mesh(rbox(w * 0.88, 0.2, d * 0.88, 0.08), S(0x6d9c4d), 0, 0.54, 0, g, false);
+  if (hasBonsai) mkBonsai(g, 0, 0.62, 0, w / 4.6);
+  if (hasRocks) {
+    mesh(new THREE.DodecahedronGeometry(w * 0.23, 0), S(0xa49cb2), -0.25, 0.98, 0, g, false).rotation.y = rand() * 5;
+    mesh(new THREE.DodecahedronGeometry(w * 0.15, 0), S(0x887f96), 0.72, 0.84, 0.42, g, false);
+  }
+  floaters.push({ g, y0: y, sp: rr(0.55, 1.05), amp: rr(0.28, 0.52), ph: rand() * 6 });
+}
+
+mkFloatingIsland(-9.6, 7.6, -21, 6.2, 5.6, true, false);
+mkFloatingIsland(-3.6, 3.8, -17, 4.9, 4.5, false, true);
+mkFloatingIsland(11.4, 7.2, -23, 6.0, 5.4, true, true);
+[[-58, 29, 9.5, 5.6, true, false], [-95, 34, 5.6, 4.8, false, true], [58, 31, 10.2, 5.8, true, false], [95, 35, 6.2, 5.0, false, true],
+ [-130, 40, 11.2, 6.0, true, true], [130, 40, 9.2, 5.4, true, false], [0, 42, 13.0, 7.0, true, true]].forEach(([a, r, y, sz, b, rk]) => {
+  const [x, z] = P(a, r); mkFloatingIsland(x, y, z, sz, sz * 0.9, b, rk);
+});
+
+/* NOT: Eskiden arka planda duran üçgen mor piramit dağlar kullanıcı isteğiyle tamamen kaldırıldı! */
+
+/* Yumuşak Low-Poly Bulutlar & Uçuşan Altın Yapraklar */
+const clouds = new THREE.Group(); scene.add(clouds);
+for (let i = 0; i < 20; i++) {
+  const [x, z] = P(rr(-165, 165), rr(24, 98)), g = new THREE.Group();
+  g.position.set(x, rr(2, 32), z); clouds.add(g);
+  const cm = M(0xf8eefc, 1, { flatShading: true, emissive: 0x6c4f8a, emissiveIntensity: 0.42 });
+  for (let k = 0; k < 4; k++) {
+    mesh(new THREE.IcosahedronGeometry(rr(1.8, 3.6), 1), cm, k * 2.3 - 3.4, rr(-0.5, 0.5), rr(-1.1, 1.1), g, false).scale.y = 0.62;
+  }
+}
+
+const confetti = [];
+const confGeo = new THREE.PlaneGeometry(0.32, 0.16);
+const confMat = M(0xffd85e, 0.3, { metalness: 0.6, side: THREE.DoubleSide, emissive: 0xaa6600, emissiveIntensity: 0.35 });
+for (let i = 0; i < 55; i++) {
+  const m = mesh(confGeo, confMat, rr(-20, 20), rr(1, 16), rr(-22, 12), scene, false);
+  confetti.push({ m, sp: rr(0.6, 1.4), ph: rand() * 6 });
+}
+
+/* ---------- 180° KAMERA, DOKUNARAK ATEŞ & ÇİFT YÖNLÜ ŞAPLAK SİSTEMİ ---------- */
+let yaw = 0, pit = 0, ty = 0, tp = 0, drag = false, moved = 0, lx = 0, ly = 0;
+let basePitch = -0.3, basePos = V(0, 6.8, 10.5);
+const hint = document.getElementById('hint');
+const slapBtn = document.getElementById('slapBtn');
+const robotSlapBtn = document.getElementById('robotSlapBtn');
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+
+let fireT = 1.4, ballIdx = 0;
+let mode = 'idle'; // 'idle' | 'playerSlap' | 'robotSlap'
+let seqT = 0, slapHit = false, lastStep = -1;
+
+/* Robotun masanın etrafından dolaşıp oyuncunun dibine kadar yürüyeceği rota */
+const WALK_TO_PLAYER = [
+  V(1.25, 0, -7.85),   // 0: Başlangıç (masa arkası)
+  V(7.1,  0, -7.2),    // 1: Sağ arka köşeye çık
+  V(7.2,  0,  7.6),    // 2: Masanın sağ yanından öne yürü
+  V(0.15, 0,  9.2)     // 3: Oyuncunun tam karşısına geç!
+];
+const WALK_BACK_HOME = [...WALK_TO_PLAYER].reverse();
+
+function samplePolyline(pts, u) {
+  const segs = []; let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) { const l = pts[i].distanceTo(pts[i + 1]); segs.push(l); total += l; }
+  let dist = Math.max(0, Math.min(1, u)) * total;
+  for (let i = 0; i < segs.length; i++) {
+    if (dist <= segs[i] || i === segs.length - 1) {
+      const k = segs[i] > 0 ? dist / segs[i] : 0;
+      const pos = pts[i].clone().lerp(pts[i + 1], k);
+      const dir = pts[i + 1].clone().sub(pts[i]);
+      return { pos, angle: Math.atan2(dir.x, dir.z) };
+    }
+    dist -= segs[i];
+  }
+  return { pos: pts[pts.length - 1].clone(), angle: 0 };
+}
+
+/* Yürüyüş & Şaplak Pozu Uygulayıcı (Hem iskeletli GLB, hem statik GLB, hem yedek robot için) */
+function applyWalkPose(phase, active) {
+  if (!active) {
+    if (glbBones.legL) glbBones.legL.b.rotation.x = glbBones.legL.rx;
+    if (glbBones.legR) glbBones.legR.b.rotation.x = glbBones.legR.rx;
+    if (glbBones.armL) glbBones.armL.b.rotation.x = glbBones.armL.rx;
+    if (glbBones.armR) { glbBones.armR.b.rotation.x = glbBones.armR.rx; glbBones.armR.b.rotation.z = glbBones.armR.rz; }
+    if (fbRig.legL) { fbRig.legL.rotation.x = 0; fbRig.legR.rotation.x = 0; fbRig.armL.rotation.x = 0; fbRig.armR.rotation.x = 0; fbRig.armR.rotation.z = 0; }
+    return;
+  }
+  const s = Math.sin(phase);
+  // İskeletli robot.glb kemikleri varsa doğrudan bacak/kol salla
+  if (glbBones.legL) glbBones.legL.b.rotation.x = glbBones.legL.rx + s * 0.55;
+  if (glbBones.legR) glbBones.legR.b.rotation.x = glbBones.legR.rx - s * 0.55;
+  if (glbBones.armL) glbBones.armL.b.rotation.x = glbBones.armL.rx - s * 0.45;
+  if (glbBones.armR) glbBones.armR.b.rotation.x = glbBones.armR.rx + s * 0.45;
+  // Yedek robot kol/bacak
+  if (fbRig.legL) {
+    fbRig.legL.rotation.x = s * 0.65;
+    fbRig.legR.rotation.x = -s * 0.65;
+    fbRig.armL.rotation.x = -s * 0.55;
+    fbRig.armR.rotation.x = s * 0.55;
+  }
+  // Tüm modellerde canlı adım yaylanması & sağ-sol salınım (statik GLB'yi de yürüyor gibi gösterir)
+  robotPivot.position.y = Math.abs(Math.sin(phase)) * 0.36;
+  robotPivot.rotation.z = Math.cos(phase) * 0.11;
+  robotPivot.rotation.x = 0.09; // hafif öne eğilerek yürüme
+
+  // Her adımda ayak dibinden ufak toz/parıltı çıkar
+  const stepIdx = Math.floor(phase / PI);
+  if (stepIdx !== lastStep) {
+    lastStep = stepIdx;
+    burst(npcRoot.position.x, 0.25, npcRoot.position.z, 3, 0xd9c2f5);
+  }
+}
+
+function shootAt(tx, tz) {
+  const mxp = cannon.position.x, mzp = cannon.position.z;
+  let dx = tx - mxp, dz = tz - mzp; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  cannon.rotation.y = Math.atan2(-dx, -dz);
+  const b = balls[ballIdx++ % balls.length];
+  b.x = mxp + dx * 1.1; b.z = mzp + dz * 1.1; b.vx = dx * 6.5; b.vz = dz * 6.5;
+  flash.position.set(b.x, TOP + 0.68, b.z); flash.material.opacity = 1;
+  burst(b.x, TOP + 0.68, b.z, 8); cannon.userData.rec = 1;
+}
+
+cv.addEventListener('pointerdown', e => {
+  if (mode !== 'idle') return;
+  drag = true; moved = 0; lx = e.clientX; ly = e.clientY;
+  cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing';
+});
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - lx, dy = e.clientY - ly;
+  moved += Math.abs(dx) + Math.abs(dy);
+  ty += dx * 0.0052; tp += dy * 0.003;
+  lx = e.clientX; ly = e.clientY;
+  ty = Math.max(-PI / 2, Math.min(PI / 2, ty));
+  tp = Math.max(-0.42, Math.min(0.48, tp));
+  hint.style.opacity = '0';
+});
+['pointerup', 'pointercancel'].forEach(n => window.addEventListener(n, e => {
+  if (drag && moved < 8 && mode === 'idle') {
+    ptr.x = (e.clientX / window.innerWidth) * 2 - 1;
+    ptr.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    ray.setFromCamera(ptr, cam);
+    const hits = ray.intersectObject(boardMesh);
+    if (hits.length) { shootAt(hits[0].point.x, hits[0].point.z); fireT = 2.2; }
+  }
+  drag = false; cv.style.cursor = 'grab';
+}));
+
+document.getElementById('resetCamBtn').addEventListener('click', () => { ty = 0; tp = 0; });
+
+function lockButtons(locked) { slapBtn.disabled = locked; robotSlapBtn.disabled = locked; }
+
+slapBtn.addEventListener('click', () => {
+  if (mode !== 'idle') return;
+  mode = 'playerSlap'; seqT = 0; slapHit = false;
+  lockButtons(true); hint.style.opacity = '0';
+});
+
+robotSlapBtn.addEventListener('click', () => {
+  if (mode !== 'idle') return;
+  mode = 'robotSlap'; seqT = 0; slapHit = false; lastStep = -1;
+  lockButtons(true); hint.style.opacity = '0';
+  switchClip('walk');
+  setStatus('🤖 Robot masanın etrafından dolanıp geliyor!', 2800);
+});
+
+function fit() {
+  const w = window.innerWidth, h = window.innerHeight, p = w / h < 0.9;
+  R.setSize(w, h, false); cam.aspect = w / h; cam.fov = p ? 76 : 52;
+  basePos.set(0, p ? 9.6 : 6.8, p ? 17.2 : 10.5); basePitch = p ? -0.45 : -0.3;
+  if (mode === 'idle') cam.position.copy(basePos);
+  cam.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+/* ---------- ANA ANİMASYON DÖNGÜSÜ ---------- */
+const clock = new THREE.Clock();
+let curRobotYaw = 0;
+
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  if (mixer) mixer.update(dt);
+
+  if (mode === 'playerSlap') {
+    /* 1. MOD: OYUNCU ROBOTUN ENSESİNE ŞAPLAK ATAR */
+    seqT += dt;
+    const dur = 2.6, p = seqT / dur;
+    const slapPos = V(3.8, 5.9, -10.1);
+    if (p < 0.35) {
+      const k = p / 0.35, e = k * k * (3 - 2 * k);
+      cam.position.lerpVectors(basePos, slapPos, e);
+      cam.lookAt(npcRoot.position.x, 5.1, npcRoot.position.z);
+    } else if (p < 0.72) {
+      cam.position.copy(slapPos);
+      cam.lookAt(npcRoot.position.x, 5.1, npcRoot.position.z);
+      if (!slapHit) {
+        slapHit = true;
+        burst(npcRoot.position.x, 5.2, npcRoot.position.z - 0.5, 24);
+        slapPop.visible = true; slapPop.position.set(npcRoot.position.x + 0.3, 6.7, npcRoot.position.z); slapPop.material.opacity = 1;
+        dizzyStars.visible = true; score += 25; combo++; cbTxt.textContent = combo + 'x';
+      }
+      const shake = Math.max(0, (p - 0.35) < 0.14 ? (1 - (p - 0.35) / 0.14) : 0);
+      cam.position.x += Math.sin(t * 75) * shake * 0.24;
+      robotPivot.rotation.x = Math.sin((p - 0.35) * 26) * 0.28 * Math.exp(-(p - 0.35) * 4.5);
+      robotPivot.rotation.z = Math.sin((p - 0.35) * 20) * 0.18 * Math.exp(-(p - 0.35) * 4.5);
+      dizzyStars.rotation.y += dt * 9;
+    } else if (p < 1.0) {
+      const k = (p - 0.72) / 0.28, e = k * k * (3 - 2 * k);
+      cam.position.lerpVectors(slapPos, basePos, e);
+      cam.lookAt(npcRoot.position.x * (1 - e), 5.1 * (1 - e) + 3 * e, npcRoot.position.z * (1 - e));
+      robotPivot.rotation.x *= 0.85; robotPivot.rotation.z *= 0.85;
+      dizzyStars.rotation.y += dt * 6;
+    } else {
+      mode = 'idle'; lockButtons(false); dizzyStars.visible = false;
+      robotPivot.rotation.set(0, robotBaseRotY, 0); cam.position.copy(basePos);
+    }
+
+  } else if (mode === 'robotSlap') {
+    /* 2. MOD: ROBOT MASANIN ETRAFINI DOLANIP GELİR VE OYUNCUYA ŞAPLAK ATAR! */
+    seqT += dt;
+    const faceCamPos = V(0, 5.3, 14.3); // Robotla göz göze gelme pozisyonu
+
+    if (seqT < 3.4) {
+      // AŞAMA 1: Masanın etrafından yürüyerek yaklaşma
+      const u = seqT / 3.4;
+      const sample = samplePolyline(WALK_TO_PLAYER, u);
+      npcRoot.position.copy(sample.pos);
+      curRobotYaw = lerpAngle(curRobotYaw, sample.angle, 0.18);
+      robotPivot.rotation.y = robotBaseRotY + curRobotYaw;
+      applyWalkPose(seqT * 10.5, true);
+
+      // Kamera yürüyen robotu takip eder ve son kısımda yüz hizasına iner
+      const camEase = Math.max(0, (u - 0.35) / 0.65);
+      const e = camEase * camEase * (3 - 2 * camEase);
+      cam.position.lerpVectors(basePos, faceCamPos, e);
+      cam.lookAt(npcRoot.position.x, 4.3, npcRoot.position.z);
+
+    } else if (seqT < 4.9) {
+      // AŞAMA 2: Yüz yüze dur, elini kaldır (wind-up) ve ŞAPLAK AT!
+      const lt = seqT - 3.4; // 0 -> 1.5s
+      npcRoot.position.copy(WALK_TO_PLAYER[3]);
+      curRobotYaw = lerpAngle(curRobotYaw, 0, 0.25); // Oyuncuya (+Z) dönük
+      applyWalkPose(0, false);
+      robotPivot.position.y = 0;
+
+      if (lt < 0.45) {
+        // Gerilme / kol kaldırma (Wind-up)
+        const k = lt / 0.45;
+        robotPivot.rotation.y = robotBaseRotY - k * 0.72;
+        robotPivot.rotation.x = -k * 0.14;
+        robotPivot.rotation.z = k * 0.1;
+        if (glbBones.armR) { glbBones.armR.b.rotation.x = glbBones.armR.rx - k * 1.4; glbBones.armR.b.rotation.z = glbBones.armR.rz - k * 0.8; }
+        if (fbRig.armR) { fbRig.armR.rotation.x = -k * 1.5; fbRig.armR.rotation.z = -k * 0.9; }
+        cam.position.copy(faceCamPos);
+        cam.lookAt(npcRoot.position.x, 4.4, npcRoot.position.z);
+      } else if (lt < 0.68) {
+        // ŞAPLAK SAVURMA ANİ!
+        const k = (lt - 0.45) / 0.23;
+        robotPivot.rotation.y = robotBaseRotY - 0.72 + k * 1.55;
+        robotPivot.rotation.x = -0.14 + k * 0.36;
+        if (glbBones.armR) { glbBones.armR.b.rotation.x = glbBones.armR.rx - 1.4 + k * 0.3; glbBones.armR.b.rotation.z = glbBones.armR.rz - 0.8 + k * 1.8; }
+        if (fbRig.armR) { fbRig.armR.rotation.x = -1.5 + k * 0.3; fbRig.armR.rotation.z = -0.9 + k * 1.9; }
+        if (!slapHit && k > 0.45) {
+          slapHit = true;
+          switchClip('slap');
+          slapFlash.style.opacity = '1';
+          setTimeout(() => { slapFlash.style.opacity = '0'; }, 160);
+          burst(0, 4.9, 11.4, 28, 0xff8844);
+          slapPop.visible = true; slapPop.position.set(0, 5.4, 11.2); slapPop.material.opacity = 1;
+          slashArc.visible = true; slashArc.position.set(0, 4.9, 11.8); slashArc.rotation.set(0, 0, -0.35); slashMat.opacity = 1;
+        }
+        // Kamera şaplakla yana savrulur (1st-person darbe hissi)
+        const hitProg = Math.max(0, (k - 0.45) / 0.55);
+        cam.position.copy(faceCamPos);
+        cam.position.x += Math.sin(t * 90) * 0.28 * hitProg;
+        cam.lookAt(npcRoot.position.x - hitProg * 3.4, 4.4 + hitProg * 0.7, npcRoot.position.z);
+        cam.rotation.z = -hitProg * 0.28;
+      } else {
+        // Darbe sonrası kameranın sersemleyip toparlanması + robotun zafer yaylanması
+        const k = (lt - 0.68) / 0.82;
+        const rec = Math.exp(-k * 3.5);
+        robotPivot.rotation.y = lerpAngle(robotPivot.rotation.y, robotBaseRotY, 0.14);
+        robotPivot.rotation.x *= 0.86; robotPivot.rotation.z *= 0.86;
+        robotPivot.position.y = Math.abs(Math.sin(lt * 10)) * 0.25;
+        cam.position.copy(faceCamPos);
+        cam.lookAt(npcRoot.position.x - rec * 3.4 * Math.cos(k * 7), 4.4 + rec * 0.5, npcRoot.position.z);
+        cam.rotation.z = -rec * 0.26 * Math.cos(k * 7);
+      }
+
+    } else if (seqT < 8.1) {
+      // AŞAMA 3: Robot masanın etrafından geri yürüyüp kendi yerine döner
+      const u = (seqT - 4.9) / 3.2;
+      if (u < 0.05) switchClip('walk');
+      const sample = samplePolyline(WALK_BACK_HOME, u);
+      npcRoot.position.copy(sample.pos);
+      curRobotYaw = lerpAngle(curRobotYaw, sample.angle, 0.18);
+      robotPivot.rotation.y = robotBaseRotY + curRobotYaw;
+      applyWalkPose(seqT * 10.5, true);
+
+      const e = u * u * (3 - 2 * u);
+      cam.position.lerpVectors(faceCamPos, basePos, e);
+      cam.lookAt(npcRoot.position.x * (1 - e), 4.3 * (1 - e) + 3 * e, npcRoot.position.z * (1 - e));
+      cam.rotation.z *= 0.85;
+
+    } else {
+      // Bitiş: Her şeyi sıfırla
+      mode = 'idle'; lockButtons(false);
+      npcRoot.position.copy(ROBOT_HOME);
+      curRobotYaw = 0;
+      applyWalkPose(0, false);
+      robotPivot.position.y = 0;
+      robotPivot.rotation.set(0, robotBaseRotY, 0);
+      cam.position.copy(basePos);
+      cam.rotation.z = 0;
+      switchClip('idle');
+    }
+
+  } else {
+    /* NORMAL OYUN / 180° BAKIŞ MODU */
+    yaw += (ty - yaw) * 0.12; pit += (tp - pit) * 0.12;
+    cam.position.lerp(basePos, 0.15);
+    cam.rotation.y = yaw + Math.sin(t * 0.3) * 0.01;
+    cam.rotation.x = basePitch + pit;
+    cam.rotation.z = 0;
+
+    npcRoot.position.copy(ROBOT_HOME);
+    robotPivot.position.y = Math.sin(t * 2.1) * 0.06;
+    robotPivot.rotation.y = robotBaseRotY + Math.sin(t * 0.7) * 0.12;
+    robotPivot.rotation.z = Math.sin(t * 1.2) * 0.03;
+    robotPivot.rotation.x = 0;
+  }
+
+  /* Şaplak pop & hilal efekti sönümleme */
+  if (slapPop.visible) {
+    slapPop.position.y += dt * 1.1;
+    slapPop.material.opacity = Math.max(0, slapPop.material.opacity - dt * 1.3);
+    if (slapPop.material.opacity <= 0) slapPop.visible = false;
+  }
+  if (slashArc.visible) {
+    slashArc.rotation.z += dt * 5.5;
+    slashArc.scale.addScalar(dt * 2.5);
+    slashMat.opacity = Math.max(0, slashMat.opacity - dt * 3.8);
+    if (slashMat.opacity <= 0) { slashArc.visible = false; slashArc.scale.setScalar(1); }
+  }
+
+  /* Toplar & çarpışmalar */
+  balls.forEach(b => {
+    b.x += b.vx * dt; b.z += b.vz * dt;
+    if (b.x < -BX) { b.x = -BX; b.vx = Math.abs(b.vx); } if (b.x > BX) { b.x = BX; b.vx = -Math.abs(b.vx); }
+    if (b.z < -BZ) { b.z = -BZ; b.vz = Math.abs(b.vz); } if (b.z > BZ) { b.z = BZ; b.vz = -Math.abs(b.vz); }
+    for (const bl of blocks) {
+      const dx = b.x - bl.x, dz = b.z - bl.z;
+      if (Math.abs(dx) < bl.hw && Math.abs(dz) < bl.hd) {
+        const px = bl.hw - Math.abs(dx), pz = bl.hd - Math.abs(dz);
+        if (px < pz) { b.vx = Math.sign(dx) * Math.abs(b.vx); b.x = bl.x + Math.sign(dx) * bl.hw; }
+        else { b.vz = Math.sign(dz) * Math.abs(b.vz); b.z = bl.z + Math.sign(dz) * bl.hd; }
+        hit(bl, b);
+      }
+    }
+    b.t += dt; const y = TOP + 0.3 + Math.abs(Math.sin(b.t * 5)) * 0.08;
+    b.m.position.set(b.x, y, b.z); b.sh.position.set(b.x, TOP + 0.025, b.z);
+    const sp = Math.hypot(b.vx, b.vz) || 1;
+    b.trail.forEach((s, k) => { s.position.set(b.x - b.vx / sp * 0.28 * (k + 1), y, b.z - b.vz / sp * 0.28 * (k + 1)); });
+  });
+
+  fireT -= dt;
+  if (fireT <= 0) { fireT = 1.85; const tg = blocks[(rand() * blocks.length) | 0]; shootAt(tg.x, tg.z); }
+  flash.material.opacity = Math.max(0, flash.material.opacity - dt * 5);
+  cannon.userData.rec = Math.max(0, (cannon.userData.rec || 0) - dt * 4);
+  cannon.userData.barrel.position.z = cannon.userData.rec * 0.24;
+
+  sparks.forEach(p => { if (p.life > 0) { p.life -= dt; p.v.y -= 6 * dt; p.s.position.addScaledVector(p.v, dt); p.s.material.opacity = Math.max(0, p.life * 1.6); if (p.life <= 0) p.s.visible = false; } });
+  pops.forEach(p => { if (p.life > 0) { p.life -= dt * 1.1; p.s.position.y += dt * 1.2; p.s.material.opacity = Math.min(1, p.life * 2); if (p.life <= 0) p.s.visible = false; } });
+  blocks.forEach(b => { if (b.pulse > 0) { b.pulse = Math.max(0, b.pulse - dt * 4); b.g.scale.y = 1 + b.pulse * 0.22; b.g.position.y = TOP + 0.01 + b.pulse * 0.07; } });
+  scEl.textContent = score;
+
+  /* Hareketli 180° çevre */
+  floaters.forEach(f => { f.g.position.y = f.y0 + Math.sin(t * f.sp + f.ph) * f.amp; });
+  swayLanterns.forEach(l => { l.g.rotation.z = Math.sin(t * 1.6 + l.ph) * 0.075; });
+  lanternLights.forEach((l, i) => { l.intensity = 1.7 + Math.sin(t * 6.5 + i * 2) * 0.25; });
+  clouds.rotation.y += dt * 0.003;
+  confetti.forEach(c => {
+    c.m.position.y -= dt * c.sp * 0.48; c.m.position.x += Math.sin(t * 1.5 + c.ph) * 0.014;
+    c.m.rotation.x += dt * 1.8; c.m.rotation.y += dt * 1.2;
+    if (c.m.position.y < 1) c.m.position.y = 16;
+  });
+
+  R.render(scene, cam);
+}
+loop();
+</script>
+</body>
+</html>
